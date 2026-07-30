@@ -1,12 +1,17 @@
 const { Telegraf, Markup } = require('telegraf');
 const sqlite3 = require('sqlite3').verbose();
 
-const BOT_TOKEN = process.env.BOT_TOKEN || '7993407351:AAE4ORrWoe-16bO6rs6FFMGx5cC_5ofMeOA';
-const ADMIN_ID = 867717817;
+const BOT_TOKEN = process.env.BOT_TOKEN || "8923561969:AAELBftxJNjVgwuuueFHXQMjpmbNHePb4ow";
+
+const OBDIY_CHANNEL_ID = "-1004233404369"; // Obshiy kanal ID
+const OBDIY_CHANNEL_URL = "https://t.me/namangan_toshkent_vip";
+const DRIVERS_GROUP_ID = "-1004389154865"; // Haydovchilar guruhi ID
+const DRIVERS_GROUP_URL = "https://t.me/+L6mEF7uxx6UxNjli";
+const ADS_GROUP_ID = "-1004428707346"; // Reklama guruhi ID
+const ADS_GROUP_URL = "https://t.me/+003-hRITlnU2ZDBi";
 
 const bot = new Telegraf(BOT_TOKEN);
 
-// Ma'lumotlar bazasiga ulanish (agar bo'lmasa yaratiladi)
 const db = new sqlite3.Database('./bot_database.db', (err) => {
   if (err) {
     console.error('Baza bilan xatolik:', err.message);
@@ -15,7 +20,6 @@ const db = new sqlite3.Database('./bot_database.db', (err) => {
   }
 });
 
-// Jadvalarni yaratish (agar oldin bo'lmasa)
 db.serialize(() => {
   db.run(`CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
@@ -27,12 +31,10 @@ db.serialize(() => {
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER,
     route TEXT,
-    datetime TEXT,
     passengers TEXT,
     total_price TEXT,
     fullname TEXT,
     phone TEXT,
-    prepay TEXT,
     created_at TEXT
   )`);
 
@@ -50,44 +52,112 @@ const userState = {};
 
 const langData = {
   uz: {
-    btn_book: "🚖 Йўловчи 🤵",
-    btn_parcel: "📦 Почта 📬",
-    btn_benefits: "💵 Нархлар 💵",
-    btn_contact: "📞 Алоқа",
+    choose_lang_text: "Tilni tanlang / Выберите язык:",
+    sub_required: "📢 Botdan foydalanish uchun avval kanalimizga obuna bo'lishingiz kerak!\n\nKanal:",
+    btn_sub: "Kanalga o'tish 📢",
+    btn_check_sub: "✅ Obuna bo'ldim",
+    sub_error: "❌ Siz hali kanalga obuna bo'lmadingiz!",
+    sub_success: "Rahmat! Obuna tasdiqlandi.",
+    choose_role: "Kim sifatida tashrif buyurganingizni tanlang:",
+    client: "Mijoz 🚹",
+    driver: "Haydovchi 🚗",
     
-    ask_route: "📍 Қаердан қаерга?",
-    route_1: "Намангандан ➡️ Тошкентга",
-    route_2: "Тошкентдан ➡️ Наманганга",
+    btn_book: "🚖 Yo'lovchi 🤵",
+    btn_parcel: "📦 Pochta 📬",
+    btn_benefits: "💵 Narxlar 💵",
+    
+    ask_route: "📍 Qayerdan qayerga?",
+    route_1: "Namangandan ➡️ Toshkentga",
+    route_2: "Toshkentdan ➡️ Namanganga",
+    
+    ask_passengers: "👥 Nechta kishi?",
+    btn_empty_car: "Bo'sh mashina 🚕",
+    
+    ask_fullname: "👤 Ism va familiyangizni kiriting:",
+    ask_phone: "📞 Telefon raqamingizni yuboring:",
+    btn_send_contact: "Raqamimni yuborish ☎️",
+    
+    booking_success: "✅ Buyurtmangiz qabul qilindi va haydovchilar guruhiga yuborildi!",
+    
+    parcel_intro: "📦 Pochta yuborish\n\nQayerdan qayerga?",
+    parcel_desc_prompt: "✍️ Pochta va nima yubormoqchi ekanligingizni batafsil yozib qoldiring:",
+    parcel_phone_prompt: "📞 Yuboruvchi/qabul qiluvchi telefon raqamini kiriting:",
+    parcel_success: "✅ Pochta buyurtmasi qabul qilindi va haydovchilar guruhiga yuborildi!",
 
-    ask_datetime: "📅 Қачонга бормоқчисиз?\n\nМисол: <code>30.07.2026 08:00</code>",
-    error_datetime: "❌ Сана ва вақт формати нотўғри.\nМисол: <code>30.07.2026 08:00</code>",
+    benefits_text: "-------------------------------\n\n- одам - Келишилади\n\n- почта - Келишилади\n\n-------------------------------",
+    back_to_menu: "Bosh menyu"
+  },
+  ru: {
+    choose_lang_text: "Tilni tanlang / Выберите язык:",
+    sub_required: "📢 Для использования бота вы должны подписаться на наш канал!\n\nКанал:",
+    btn_sub: "Перейти в канал 📢",
+    btn_check_sub: "✅ Я подписался",
+    sub_error: "❌ Вы еще не подписались на канал!",
+    sub_success: "Спасибо! Подписка подтверждена.",
+    choose_role: "Выберите кем вы являетесь:",
+    client: "Клиент 🚹",
+    driver: "Водитель 🚗",
     
-    ask_passengers: "👥 Нечта киши?",
-    btn_empty_car: "Бўш машина 🚕",
-    error_passengers: "❌ Илтимос, тугмалардан бирини танланг.",
+    btn_book: "🚖 Пассажир 🤵",
+    btn_parcel: "📦 Посылка 📬",
+    btn_benefits: "💵 Цены 💵",
     
-    ask_fullname: "👤 Исм ва фамилиянгизни киритинг:",
-    error_fullname: "❌ Илтимос, фақат ҳарфлардан фойдаланинг.",
+    ask_route: "📍 Откуда и куда?",
+    route_1: "Из Намангана ➡️ в Ташкент",
+    route_2: "Из Ташкента ➡️ в Наманган",
     
-    ask_phone: "📞 Телефон рақамингизни юборинг:",
-    btn_send_contact: "Рақамимни юбориш ☎️",
-    error_phone: "❌ Нотўғри телефон рақами.",
+    ask_passengers: "👥 Сколько человек?",
+    btn_empty_car: "Пустая машина 🚕",
     
-    ask_prepay: "50% олдиндан тўлов қиласизми?",
-    btn_yes: "✅ Ҳа",
-    btn_no: "❌ Йўқ",
+    ask_fullname: "👤 Введите ваше имя и фамилию:",
+    ask_phone: "📞 Отправьте ваш номер телефона:",
+    btn_send_contact: "Отправить номер ☎️",
     
-    card_info: "💳 Карта рақами:\n9860 1234 5678 9010\n\n📷 Тўлов чекини юборинг.",
-    booking_success: "✅ Буюртмангиз муваффақиятли қабул қилинди.",
+    booking_success: "✅ Ваш заказ принят и отправлен в группу водителей!",
     
-    parcel_intro: "📦 Почта юбориш\n\nҚаердан қаерга?",
-    parcel_desc_prompt: "✍️ Почта ва нима юubormoqchi ekanligingizni ёзиб қолдиринг:",
-    parcel_phone_prompt: "📞 Юборувчи/қабул қилувчи телефон рақамини киритинг:",
-    parcel_success: "✅ Почта буюртмаси қабул қилинди!",
+    parcel_intro: "📦 Отправка посылки\n\nОткуда и куда?",
+    parcel_desc_prompt: "✍️ Подробно опишите посылку:",
+    parcel_phone_prompt: "📞 Введите номер телефона получателя/отправителя:",
+    parcel_success: "✅ Заказ на посылку принят и отправлен в группу водителей!",
 
-    benefits_text: "-------------------------------\n\n- йўловчи - Келишилади\n\n- почта - Келишилади\n\n-------------------------------",
+    benefits_text: "-------------------------------\n\n- человек - Договорная\n\n- посылка - Договорная\n\n-------------------------------",
+    back_to_menu: "Главное меню"
+  },
+  en: {
+    choose_lang_text: "Tilni tanlang / Choose language:",
+    sub_required: "📢 You must subscribe to our channel to use the bot!\n\nChannel:",
+    btn_sub: "Go to channel 📢",
+    btn_check_sub: "✅ I subscribed",
+    sub_error: "❌ You haven't subscribed to the channel yet!",
+    sub_success: "Thank you! Subscription confirmed.",
+    choose_role: "Choose your role:",
+    client: "Customer 🚹",
+    driver: "Driver 🚗",
     
-    back_to_menu: "Бош меню"
+    btn_book: "🚖 Passenger 🤵",
+    btn_parcel: "📦 Parcel 📬",
+    btn_benefits: "💵 Prices 💵",
+    
+    ask_route: "📍 Where from and where to?",
+    route_1: "Namangan ➡️ Tashkent",
+    route_2: "Tashkent ➡️ Namangan",
+    
+    ask_passengers: "👥 How many people?",
+    btn_empty_car: "Empty car 🚕",
+    
+    ask_fullname: "👤 Enter your full name:",
+    ask_phone: "📞 Send your phone number:",
+    btn_send_contact: "Send my number ☎️",
+    
+    booking_success: "✅ Your order has been accepted and sent to the drivers group!",
+    
+    parcel_intro: "📦 Send parcel\n\nWhere from and where to?",
+    parcel_desc_prompt: "✍️ Describe the parcel details:",
+    parcel_phone_prompt: "📞 Enter phone number:",
+    parcel_success: "✅ Parcel order accepted and sent to drivers group!",
+
+    benefits_text: "-------------------------------\n\n- person - Negotiable\n\n- parcel - Negotiable\n\n-------------------------------",
+    back_to_menu: "Main menu"
   }
 };
 
@@ -103,92 +173,155 @@ function getUserLang(userId) {
   });
 }
 
-function getMainMenu(lang, userId) {
+function getClientMenu(lang) {
   const t = langData[lang] || langData['uz'];
-  const keyboard = [
+  return Markup.keyboard([
     [t.btn_book, t.btn_parcel],
-    [t.btn_benefits]
-  ];
-  
-  if (userId === ADMIN_ID) {
-    keyboard.push(["📢 Реклама юбориш", "📊 Статистика"]);
+    [t.btn_benefits],
+    [t.back_to_menu]
+  ]).resize();
+}
+
+function getDriverMenu(lang) {
+  const t = langData[lang] || langData['uz'];
+  return Markup.keyboard([
+    ["📢 Reklama berish (E'lon yuborish)"],
+    [t.back_to_menu]
+  ]).resize();
+}
+
+async function checkChannelSubscription(userId) {
+  try {
+    const channelMember = await bot.telegram.getChatMember(OBDIY_CHANNEL_ID, userId);
+    const statuses = ['member', 'creator', 'administrator'];
+    return statuses.includes(channelMember.status);
+  } catch (e) {
+    return false; 
   }
-  
-  return Markup.keyboard(keyboard).resize();
 }
 
 bot.start(async (ctx) => {
   const userId = ctx.from.id;
-  const userName = ctx.from.first_name || "Фойдаланувчи";
-  db.run(`INSERT OR IGNORE INTO users (id, language, joined_date) VALUES (?, 'uz', ?)`, [userId, new Date().toISOString()]);
-  userState[userId] = { step: 'idle' };
   
-  await ctx.reply(`Ассалому алайкум ${userName}  ! Хуш келибсиз!`, {
-    parse_mode: 'HTML',
-    ...getMainMenu('uz', userId)
-  });
+  db.run(`INSERT INTO users (id, language, joined_date) VALUES (?, 'uz', ?) 
+          ON CONFLICT(id) DO UPDATE SET joined_date = ?`, 
+          [userId, new Date().toISOString(), new Date().toISOString()]);
+  
+  userState[userId] = { step: 'choose_language' };
+  return ctx.reply("Tilni tanlang / Выберите язык / Choose language:", Markup.keyboard([
+    ["O'zbekcha 🇺🇿", "Русский 🇷🇺", "English 🇬🇧"]
+  ]).resize());
 });
 
 bot.on('text', async (ctx, next) => {
   const userId = ctx.from.id;
   const text = ctx.message.text;
+
+  if (!userState[userId]) userState[userId] = { step: 'idle' };
+  let state = userState[userId];
+
+  if (state.step === 'choose_language') {
+    let lang = 'uz';
+    if (text.includes("Русский")) lang = 'ru';
+    if (text.includes("English")) lang = 'en';
+
+    db.run(`UPDATE users SET language = ? WHERE id = ?`, [lang, userId]);
+    
+    const isSubscribed = await checkChannelSubscription(userId);
+    if (!isSubscribed) {
+      userState[userId] = { step: 'wait_subscription' };
+      const t = langData[lang];
+      return ctx.reply(
+        `${t.sub_required} ${OBDIY_CHANNEL_URL}\n\n${t.btn_check_sub} tugmasini bosing:`,
+        Markup.inlineKeyboard([
+          [Markup.button.url(t.btn_sub, OBDIY_CHANNEL_URL)],
+          [Markup.button.callback(t.btn_check_sub, 'check_sub_main')]
+        ])
+      );
+    }
+
+    userState[userId] = { step: 'choose_role' };
+    const t = langData[lang];
+    return ctx.reply(t.choose_role, Markup.keyboard([
+      [t.client, t.driver]
+    ]).resize());
+  }
+
+  if (text === 'Bosh menyu' || text === 'Главное меню' || text === 'Main menu') {
+    const lang = await getUserLang(userId);
+    const t = langData[lang];
+    userState[userId] = { step: 'choose_role' };
+    return ctx.reply(t.choose_role, Markup.keyboard([
+      [t.client, t.driver]
+    ]).resize());
+  }
+
+  if (state.step === 'wait_subscription') {
+    const lang = await getUserLang(userId);
+    const t = langData[lang];
+    const isSubscribed = await checkChannelSubscription(userId);
+    if (!isSubscribed) {
+      return ctx.reply(
+        `${t.sub_error}\n\nKanal: ${OBDIY_CHANNEL_URL}`,
+        Markup.inlineKeyboard([
+          [Markup.button.url(t.btn_sub, OBDIY_CHANNEL_URL)],
+          [Markup.button.callback(t.btn_check_sub, 'check_sub_main')]
+        ])
+      );
+    } else {
+      userState[userId] = { step: 'choose_role' };
+      return ctx.reply(t.choose_role, Markup.keyboard([
+        [t.client, t.driver]
+      ]).resize());
+    }
+  }
+
   const lang = await getUserLang(userId);
   const t = langData[lang] || langData['uz'];
 
-  if (!userState[userId]) userState[userId] = { step: 'idle' };
-  const state = userState[userId];
-
-  // --- АДМИН ПАНЕЛЬ ҚИСМИ ---
-  if (userId === ADMIN_ID && text === "📢 Реклама юбориш") {
-    userState[userId] = { step: 'admin_broadcast' };
-    return ctx.reply("📢 Барча фойдаланувчиларга юubormoqchi бўлган реклама матнини ёки расмини юборинг:", Markup.keyboard([[t.back_to_menu]]).resize());
+  if (state.step === 'choose_role') {
+    if (text.includes("Mijoz") || text.includes("Клиент") || text.includes("Customer")) {
+      userState[userId] = { step: 'client_menu' };
+      return ctx.reply("Mijoz menyusi:", getClientMenu(lang));
+    } else if (text.includes("Haydovchi") || text.includes("Водитель") || text.includes("Driver")) {
+      userState[userId] = { step: 'driver_menu' };
+      return ctx.reply("🚗 Haydovchilar menyusi:", getDriverMenu(lang));
+    } else {
+      return ctx.reply("Iltimos, tugmalardan birini tanlang:");
+    }
   }
 
-  if (userId === ADMIN_ID && text === "📊 Статистика") {
-    db.get(`SELECT COUNT(*) as count FROM users`, (err, row) => {
-      const totalUsers = row ? row.count : 0;
-      return ctx.reply(`📊 Бот статистикаси:\n\n👥 Жами фойдаланувчилар: ${totalUsers} та`, getMainMenu(lang, userId));
-    });
-    return;
+  if (state.step === 'driver_menu') {
+    if (text === "📢 Reklama berish (E'lon yuborish)") {
+      userState[userId] = { step: 'driver_broadcast' };
+      return ctx.reply("✍️ Reklama guruhiga va obshiy kanalga yubormoqchi bo'lgan e'loningizni rasm bilan yoki matn ko'rinishida yuboring:", {
+        parse_mode: 'HTML',
+        ...Markup.keyboard([[t.back_to_menu]]).resize()
+      });
+    }
   }
 
-  if (userId === ADMIN_ID && state.step === 'admin_broadcast') {
-    userState[userId] = { step: 'idle' };
+  if (state.step === 'driver_broadcast') {
+    userState[userId] = { step: 'driver_menu' };
     
-    db.all(`SELECT id FROM users`, async (err, rows) => {
-      if (err) {
-        return ctx.reply("❌ Хатолик юз берди.", getMainMenu(lang, userId));
-      }
-      
-      let successCount = 0;
-      let failCount = 0;
+    const inlineKeyboard = Markup.inlineKeyboard([
+      [Markup.button.url('Reklama guruhi 📢', ADS_GROUP_URL)]
+    ]);
 
-      await ctx.reply(`⏳ Реклама юбориш бошланди... Жами фойдаланувчилар: ${rows.length} та`);
+    const adText = `📢 <b>Haydovchidan e'lon:</b>\n\n${text}`;
 
-      for (const row of rows) {
-        try {
-          await ctx.telegram.copyMessage(row.id, ctx.chat.id, ctx.message.message_id);
-          successCount++;
-          await new Promise(resolve => setTimeout(resolve, 35));
-        } catch (e) {
-          failCount++;
-        }
-      }
-
-      await ctx.reply(`✅ Реклама тарқатиб бўлинди!\n\n📤 Муваффақиятли: ${successCount}\n❌ Хатолик (блоклаганлар): ${failCount}`, getMainMenu(lang, userId));
-    });
+    try {
+      await bot.telegram.sendMessage(OBDIY_CHANNEL_ID, adText, { parse_mode: 'HTML', ...inlineKeyboard });
+      await bot.telegram.sendMessage(ADS_GROUP_ID, adText, { parse_mode: 'HTML', ...inlineKeyboard });
+      await ctx.reply("✅ Reklamangiz obshiy kanalga va reklama guruhiga yuborildi!", getDriverMenu(lang));
+    } catch (e) {
+      await ctx.reply(`❌ Xatolik: ${e.message}`, getDriverMenu(lang));
+    }
     return;
-  }
-  // --- АДМИН ПАНЕЛЬ ТУГАДИ ---
-
-  if (text === 'Бош меню' || text === '⬅️ Бош меню') {
-    userState[userId] = { step: 'idle' };
-    return ctx.reply("Бош меню", getMainMenu(lang, userId));
   }
 
   if (text === t.btn_benefits) {
-    userState[userId] = { step: 'idle' };
-    return ctx.reply(t.benefits_text, { parse_mode: 'HTML', ...getMainMenu(lang, userId) });
+    return ctx.reply(t.benefits_text, { parse_mode: 'HTML', ...getClientMenu(lang) });
   }
 
   if (text === t.btn_book) {
@@ -198,22 +331,11 @@ bot.on('text', async (ctx, next) => {
 
   if (text === t.btn_parcel) {
     userState[userId] = { step: 'parcel_route' };
-    return ctx.reply(t.parcel_intro, Markup.keyboard([[t.route_1], [t.route_2], [t.back_to_menu]]).resize(), { parse_mode: 'HTML' });
+    return ctx.reply(t.parcel_intro, Markup.keyboard([[t.route_1], [t.route_2], [t.back_to_menu]]).resize());
   }
 
-  // --- PASSENGER STATE MACHINE ---
   if (state.step === 'book_route') {
-    if (text !== t.route_1 && text !== t.route_2) return ctx.reply("Илтимос, тугмани танланг:");
     state.route = text;
-    state.step = 'book_datetime';
-    return ctx.reply(t.ask_datetime, { parse_mode: 'HTML', ...Markup.keyboard([[t.back_to_menu]]).resize() });
-  }
-
-  if (state.step === 'book_datetime') {
-    if (!text.includes('.') || text.length < 10) {
-      return ctx.reply(t.error_datetime, { parse_mode: 'HTML' });
-    }
-    state.datetime = text;
     state.step = 'book_passengers';
     return ctx.reply(t.ask_passengers, Markup.keyboard([
       ['1 👤', '2 👤👤'],
@@ -223,11 +345,8 @@ bot.on('text', async (ctx, next) => {
   }
 
   if (state.step === 'book_passengers') {
-    const validOptions = ['1 👤', '2 👤👤', '3 👤👤👤', t.btn_empty_car];
-    if (!validOptions.includes(text)) return ctx.reply(t.error_passengers);
-    
     state.passengers = text;
-    state.totalPrice = "Келишилади";
+    state.totalPrice = "Kelishiladi";
     state.step = 'book_fullname';
     return ctx.reply(t.ask_fullname, Markup.keyboard([[t.back_to_menu]]).resize());
   }
@@ -240,156 +359,179 @@ bot.on('text', async (ctx, next) => {
 
   if (state.step === 'book_phone') {
     state.phone = text;
-    state.step = 'book_prepay';
-    return ctx.reply(t.ask_prepay, Markup.keyboard([[t.btn_yes, t.btn_no], [t.back_to_menu]]).resize());
-  }
-
-  if (state.step === 'book_prepay') {
-    if (text === t.btn_yes) {
-      state.prepay = 'Ҳа';
-      state.step = 'book_receipt';
-      return ctx.reply(t.card_info, { parse_mode: 'HTML', ...Markup.keyboard([[t.back_to_menu]]).resize() });
-    } else {
-      state.prepay = "Йўқ";
-      await finalizeBooking(ctx, userId, state, lang);
-    }
+    await finalizeBooking(ctx, userId, state, lang);
     return;
   }
 
-  // --- PARCEL STATE MACHINE ---
   if (state.step === 'parcel_route') {
-    if (text !== t.route_1 && text !== t.route_2) return ctx.reply("Илтимос, тугмани танланг:");
-    state.parcelRoute = text;
-    state.step = 'parcel_desc_input';
+    state.route = text;
+    state.step = 'parcel_desc';
     return ctx.reply(t.parcel_desc_prompt, Markup.keyboard([[t.back_to_menu]]).resize());
   }
 
-  if (state.step === 'parcel_desc_input') {
-    state.parcelDesc = text;
-    state.step = 'parcel_phone_input';
+  if (state.step === 'parcel_desc') {
+    state.description = text;
+    state.step = 'parcel_phone';
     return ctx.reply(t.parcel_phone_prompt, Markup.keyboard([[Markup.button.contactRequest(t.btn_send_contact)], [t.back_to_menu]]).resize());
   }
 
-  if (state.step === 'parcel_phone_input') {
-    state.parcelPhone = text;
-    
-    db.run(`INSERT INTO parcels (user_id, route, description, phone, created_at) VALUES (?, ?, ?, ?, ?)`,
-      [userId, state.parcelRoute, state.parcelDesc, state.parcelPhone, new Date().toISOString()]);
-
-    userState[userId] = { step: 'idle' };
-    await ctx.reply(t.parcel_success, getMainMenu(lang, userId));
-
-    try {
-      await bot.telegram.sendMessage(ADMIN_ID, `📦 Янги почта!\n\n📍 Йўналиш: ${state.parcelRoute}\n📝 Тавсиф: ${state.parcelDesc}\n📞 Тел: ${state.parcelPhone}\n👤 User ID: ${userId}`, { parse_mode: 'HTML' });
-    } catch (e) { console.error(e); }
+  if (state.step === 'parcel_phone') {
+    state.phone = text;
+    await finalizeParcel(ctx, userId, state, lang);
     return;
   }
 
   return next();
 });
 
+bot.on('photo', async (ctx) => {
+  const userId = ctx.from.id;
+  const lang = await getUserLang(userId);
+
+  if (!userState[userId]) userState[userId] = { step: 'idle' };
+  const state = userState[userId];
+
+  if (state.step === 'driver_broadcast') {
+    userState[userId] = { step: 'driver_menu' };
+
+    const photoObj = ctx.message.photo;
+    const fileId = photoObj[photoObj.length - 1].file_id;
+    const caption = ctx.message.caption || "";
+    const fullCaption = `📢 <b>Haydovchidan e'lon:</b>\n\n${caption}`;
+
+    const inlineKeyboard = Markup.inlineKeyboard([
+      [Markup.button.url('Reklama guruhi 📢', ADS_GROUP_URL)]
+    ]);
+
+    try {
+      await bot.telegram.sendPhoto(OBDIY_CHANNEL_ID, fileId, { caption: fullCaption, parse_mode: 'HTML', ...inlineKeyboard });
+      await bot.telegram.sendPhoto(ADS_GROUP_ID, fileId, { caption: fullCaption, parse_mode: 'HTML', ...inlineKeyboard });
+      await ctx.reply("✅ Rasmli reklamangiz yuborildi!", getDriverMenu(lang));
+    } catch (e) {
+      await ctx.reply(`❌ Xatolik: ${e.message}`, getDriverMenu(lang));
+    }
+  }
+});
+
+bot.action('check_sub_main', async (ctx) => {
+  const userId = ctx.from.id;
+  const lang = await getUserLang(userId);
+  const t = langData[lang];
+  const isSubscribed = await checkChannelSubscription(userId);
+  
+  if (isSubscribed) {
+    await ctx.answerCbQuery(t.sub_success);
+    userState[userId] = { step: 'choose_role' };
+    try {
+      await ctx.editMessageText(t.sub_success);
+    } catch (err) {}
+    return ctx.reply(t.choose_role, Markup.keyboard([
+      [t.client, t.driver]
+    ]).resize());
+  } else {
+    await ctx.answerCbQuery(t.sub_error, { show_alert: true });
+  }
+});
+
 bot.on('contact', async (ctx) => {
   const userId = ctx.from.id;
   const lang = await getUserLang(userId);
-  const t = langData[lang] || langData['uz'];
   const state = userState[userId];
 
   if (state && state.step === 'book_phone') {
     state.phone = ctx.message.contact.phone_number;
-    state.step = 'book_prepay';
-    return ctx.reply(t.ask_prepay, Markup.keyboard([[t.btn_yes, t.btn_no], [t.back_to_menu]]).resize());
-  }
-
-  if (state && state.step === 'parcel_phone_input') {
-    state.parcelPhone = ctx.message.contact.phone_number;
-    
-    db.run(`INSERT INTO parcels (user_id, route, description, phone, created_at) VALUES (?, ?, ?, ?, ?)`,
-      [userId, state.parcelRoute, state.parcelDesc, state.parcelPhone, new Date().toISOString()]);
-
-    userState[userId] = { step: 'idle' };
-    await ctx.reply(t.parcel_success, getMainMenu(lang, userId));
-
-    try {
-      await bot.telegram.sendMessage(ADMIN_ID, `📦 Янги почта!\n\n📍 Йўналиш: ${state.parcelRoute}\n📝 Тавсиф: ${state.parcelDesc}\n📞 Тел: ${state.parcelPhone}\n👤 User ID: ${userId}`, { parse_mode: 'HTML' });
-    } catch (e) { console.error(e); }
-  }
-});
-
-// --- RASM (CHEK VA REKLAMA) QABUL QILISH QISMI ---
-bot.on('photo', async (ctx) => {
-  const userId = ctx.from.id;
-  const lang = await getUserLang(userId);
-  const t = langData[lang] || langData['uz'];
-  const state = userState[userId];
-
-  if (state && state.step === 'book_receipt') {
-    state.prepay = 'Ҳа (Чеки юборилди)';
-    
-    db.run(`INSERT INTO bookings (user_id, route, datetime, passengers, total_price, fullname, phone, prepay, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [userId, state.route, state.datetime, state.passengers, state.totalPrice, state.fullname, state.phone, state.prepay, new Date().toISOString()],
-      async () => {
-        const photoId = ctx.message.photo[ctx.message.photo.length - 1].file_id;
-        userState[userId] = { step: 'idle' };
-        
-        await ctx.reply(t.booking_success, getMainMenu(lang, userId));
-        
-        try {
-          await bot.telegram.sendPhoto(ADMIN_ID, photoId, {
-            caption: `🚖 <b>Янги буюртма (Тўлов чеки bilan)!</b>\n\n📍 Йўналиш: ${state.route}\n📅 Вақт: ${state.datetime}\n👥 Одам сони: ${state.passengers}\n👤 Исм: ${state.fullname}\n📞 Тел: ${state.phone}\n💳 Олindan тўлов: Ҳа`,
-            parse_mode: 'HTML'
-          });
-        } catch (e) {
-          console.error(e);
-        }
-      }
-    );
-    return;
-  }
-
-  if (userId === ADMIN_ID && state && state.step === 'admin_broadcast') {
-    userState[userId] = { step: 'idle' };
-    
-    db.all(`SELECT id FROM users`, async (err, rows) => {
-      if (err) return ctx.reply("❌ Хатолик юз берди.", getMainMenu(lang, userId));
-      
-      let successCount = 0;
-      let failCount = 0;
-
-      await ctx.reply(`⏳ Реклама (расм) юбориш бошланди... Жами фойдаланувчилар: ${rows.length} та`);
-
-      for (const row of rows) {
-        try {
-          await ctx.telegram.copyMessage(row.id, ctx.chat.id, ctx.message.message_id);
-          successCount++;
-          await new Promise(resolve => setTimeout(resolve, 35));
-        } catch (e) {
-          failCount++;
-        }
-      }
-
-      await ctx.reply(`✅ Реклама тарқатиб бўлинди!\n\n📤 Муваффақиятли: ${successCount}\n❌ Хатолик: ${failCount}`, getMainMenu(lang, userId));
-    });
-    return;
+    await finalizeBooking(ctx, userId, state, lang);
+  } else if (state && state.step === 'parcel_phone') {
+    state.phone = ctx.message.contact.phone_number;
+    await finalizeParcel(ctx, userId, state, lang);
   }
 });
 
 async function finalizeBooking(ctx, userId, state, lang) {
   const t = langData[lang] || langData['uz'];
-  db.run(`INSERT INTO bookings (user_id, route, datetime, passengers, total_price, fullname, phone, prepay, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [userId, state.route, state.datetime, state.passengers, state.totalPrice, state.fullname, state.phone, state.prepay, new Date().toISOString()],
+  db.run(`INSERT INTO bookings (user_id, route, passengers, total_price, fullname, phone, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [userId, state.route, state.passengers, state.totalPrice, state.fullname, state.phone, new Date().toISOString()],
     async () => {
-      userState[userId] = { step: 'idle' };
-      await ctx.reply(t.booking_success, getMainMenu(lang, userId));
+      userState[userId] = { step: 'client_menu' };
+      await ctx.reply(t.booking_success, getClientMenu(lang));
+      
+      let fromPlace = state.route.includes("Namangandan") || state.route.includes("Намангана") ? "Namangandan" : "Toshkentdan";
+      let toPlace = fromPlace === "Namangandan" ? "Toshkentga" : "Namanganga";
+
+      const clientUsername = ctx.from.username ? `@${ctx.from.username}` : 'Mavjud emas';
+      
+      const messageText = `
+<b>🚖 YANGI YO'LOVCHI ZAKAZI</b>
+━━━━━━━━━━━━━━━━━━━
+<b>📍 Yo'nalish:</b> ${fromPlace} ➡️ ${toPlace}
+<b>👥 Odam soni:</b> ${state.passengers}
+<b>👤 Buyurtmachi:</b> ${state.fullname}
+<b>📞 Telefon:</b> <code>${state.phone}</code>
+<b>💬 Telegram:</b> ${clientUsername}
+━━━━━━━━━━━━━━━━━━━
+<b>⏰ Vaqti:</b> ${new Date().toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' })}
+`;
+
+      const keyboardButtons = [];
+      if (ctx.from.username) {
+        keyboardButtons.push([Markup.button.url('👤 Mijoz bilan bog\'lanish (Lichka)', `https://t.me/${ctx.from.username}`)]);
+      }
+      keyboardButtons.push([Markup.button.url('👥 Haydovchilar guruhi', DRIVERS_GROUP_URL)]);
+
+      const inlineKeyboard = Markup.inlineKeyboard(keyboardButtons);
+
       try {
-        await bot.telegram.sendMessage(ADMIN_ID, `🚖 Янги буюртма!\n\n📍 ${state.route}\n📅 ${state.datetime}\n👥 ${state.passengers}\n👤 ${state.fullname}\n📞 ${state.phone}`, { parse_mode: 'HTML' });
-      } catch (e) {}
+        await bot.telegram.sendMessage(DRIVERS_GROUP_ID, messageText, { parse_mode: 'HTML', ...inlineKeyboard });
+      } catch (e) {
+        console.log("Zakaz yuborishda xatolik:", e.message);
+      }
     }
   );
 }
 
-// Botni ishga tushirish (Faqat bitta marta)
+async function finalizeParcel(ctx, userId, state, lang) {
+  const t = langData[lang] || langData['uz'];
+  db.run(`INSERT INTO parcels (user_id, route, description, phone, created_at) VALUES (?, ?, ?, ?, ?)`,
+    [userId, state.route, state.description, state.phone, new Date().toISOString()],
+    async () => {
+      userState[userId] = { step: 'client_menu' };
+      await ctx.reply(t.parcel_success, getClientMenu(lang));
+      
+      let fromPlace = state.route.includes("Namangandan") || state.route.includes("Намангана") ? "Namangandan" : "Toshkentdan";
+      let toPlace = fromPlace === "Namangandan" ? "Toshkentga" : "Namanganga";
+
+      const clientUsername = ctx.from.username ? `@${ctx.from.username}` : 'Mavjud emas';
+
+      const messageText = `
+<b>📦 YANGI POCHTA ZAKAZI</b>
+━━━━━━━━━━━━━━━━━━━
+<b>📍 Yo'nalish:</b> ${fromPlace} ➡️ ${toPlace}
+<b>📝 Tavsif:</b> ${state.description}
+<b>📞 Telefon:</b> <code>${state.phone}</code>
+<b>💬 Telegram:</b> ${clientUsername}
+━━━━━━━━━━━━━━━━━━━
+<b>⏰ Vaqti:</b> ${new Date().toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' })}
+`;
+
+      const keyboardButtons = [];
+      if (ctx.from.username) {
+        keyboardButtons.push([Markup.button.url('👤 Yuboruvchi bilan bog\'lanish', `https://t.me/${ctx.from.username}`)]);
+      }
+      keyboardButtons.push([Markup.button.url('👥 Haydovchilar guruhi', DRIVERS_GROUP_URL)]);
+
+      const inlineKeyboard = Markup.inlineKeyboard(keyboardButtons);
+
+      try {
+        await bot.telegram.sendMessage(DRIVERS_GROUP_ID, messageText, { parse_mode: 'HTML', ...inlineKeyboard });
+      } catch (e) {
+        console.log("Pochta zakazini yuborishda xatolik:", e.message);
+      }
+    }
+  );
+}
+
 bot.launch().then(() => {
-    console.log('Бот ишга тушди!');
+    console.log('Bot muvaffaqiyatli ishga tushdi!');
 });
 
 process.once('SIGINT', () => bot.stop('SIGINT'));
